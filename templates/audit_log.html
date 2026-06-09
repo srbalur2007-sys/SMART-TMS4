@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+
+{% block title %}Audit Logs - Smart TMS{% endblock %}
+{% block header_title %}System Operations Audit Trail{% endblock %}
+
+{% block content %}
+<div class="glass-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 20px;">
+        <h3 style="font-size: 16px; font-weight: 600;">Historical Actions Audit Log</h3>
+        
+        <form action="{{ url_for('clear_audit_logs') }}" method="POST" style="margin:0;">
+            <button type="submit" class="btn btn-danger btn-delete-confirm">🗑️ Purge Logs Archive</button>
+        </form>
+    </div>
+
+    <!-- Audit Logs table list -->
+    <div class="table-container">
+        <table class="custom-table">
+            <thead>
+                <tr>
+                    <th>Log ID</th>
+                    <th>Operator UID</th>
+                    <th>Action</th>
+                    <th>Target Scope</th>
+                    <th>Detailed Log Context</th>
+                    <th>Timestamp</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in logs_list %}
+                    <tr>
+                        <td><code style="font-family: Consolas; color:var(--text-secondary);">#{{ log.LOG_ID }}</code></td>
+                        <td><b>{{ log.UID }}</b></td>
+                        <td>{{ log.ACTION }}</td>
+                        <td><span class="badge badge-purple">{{ log.TARGET_TABLE }}</span></td>
+                        <td style="font-size: 13px; font-family: Consolas; color:var(--text-secondary);">{{ log.DETAILS }}</td>
+                        <td style="font-size: 12px; color:var(--text-secondary);">{{ log.TIMESTAMP }}</td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="6" style="text-align: center; color:var(--text-secondary); padding:30px;">No administrative audit trace records found.</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

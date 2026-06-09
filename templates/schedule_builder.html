@@ -1,0 +1,154 @@
+{% extends 'base.html' %}
+
+{% block title %}Schedule Builder - Smart TMS{% endblock %}
+{% block header_title %}Timetable Planner Canvas{% endblock %}
+
+{% block content %}
+<div class="glass-card" style="margin-bottom: 20px; display:flex; justify-content:space-between; align-items:center;">
+    <div style="display:flex; align-items:center; gap:16px;">
+        <label for="scheduler-section-select" style="font-weight:600;">Active Section Scope:</label>
+        <select id="scheduler-section-select" class="form-control" style="width: 250px;">
+            <option value="">-- Select Section --</option>
+            {% for sec in sections_list %}
+                <option value="{{ sec.SEC_ID }}" {% if selected_sec_id == sec.SEC_ID %}selected{% endif %}>{{ sec.NAME }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    
+    <div style="display:flex; gap:12px;">
+        <button class="btn btn-secondary" onclick="autoFillSchedule()" title="Greedily fills open slots with zero conflicts">🤖 Auto-Fill Timetable</button>
+        {% if selected_sec_id %}
+            <a href="{{ url_for('export_csv', sec_id=selected_sec_id) }}" class="btn btn-secondary">📤 CSV</a>
+            <a href="{{ url_for('export_pdf', sec_id=selected_sec_id) }}" class="btn btn-secondary" target="_blank">📄 PDF</a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="builder-layout">
+    <!-- Left Panel: Subject-Faculty Assignment Pool -->
+    <aside class="builder-side-panel">
+        <h3 class="panel-title">Curriculum Pool</h3>
+        <p style="font-size:11px; color:var(--text-secondary); margin-bottom:10px;">Select an empty slot in the grid, then double-click a card here or choose fields to allocate.</p>
+        <div id="curriculum-pool-container" style="display:flex; flex-direction:column; gap:10px;">
+            <!-- Loaded dynamically when Section changes -->
+            {% if selected_sec_id %}
+                {% for item in pool %}
+                    <div class="pool-item">
+                        <div class="pool-item-code">{{ item.SUB_CODE }}</div>
+                        <div style="font-size:12px; font-weight:600;">{{ item.SUB_NAME }}</div>
+                        <div class="pool-item-details">
+                            <span>Tutor: {{ item.FAC_INITIALS or 'Unassigned' }}</span>
+                            <span class="badge badge-purple">{{ item.HOURS_PER_WEEK }} hrs/wk</span>
+                        </div>
+                    </div>
+                {% else %}
+                    <p style="font-size:12px; color:var(--text-secondary); text-align:center;">No subjects mapped to this section.</p>
+                {% endfor %}
+            {% else %}
+                <p style="font-size:12px; color:var(--text-secondary); text-align:center;">Select a section to view subject pool.</p>
+            {% endif %}
+        </div>
+    </aside>
+
+    <!-- Center Panel: Grid Canvas -->
+    <section class="grid-container">
+        {% if not days %}
+            <div style="padding:40px; text-align:center; color:var(--text-secondary);">
+                Please add time slots in the Time Slots manager to activate the schedule builder canvas grid.
+            </div>
+        {% else %}
+            <div class="timetable-grid" style="grid-template-columns: 120px repeat({{ time_headers|length }}, 1fr);">
+                <!-- Grid Corner Header -->
+                <div class="grid-cell grid-cell-header">Day / Slot</div>
+                
+                <!-- Time headers -->
+                {% for slot in time_headers %}
+                    <div class="grid-cell grid-cell-header">
+                        Slot {{ slot.SLOT_NUMBER }}<br/>
+                        <span style="font-size: 10px; font-weight: normal; color: var(--text-secondary);">{{ slot.START_TIME }} - {{ slot.END_TIME }}</span>
+                    </div>
+                {% endfor %}
+
+                <!-- Days Rows -->
+                {% for day in days %}
+                    <div class="grid-cell grid-day-header">{{ day }}</div>
+                    {% for slot in time_headers %}
+                        {% if slot.IS_BREAK %}
+                            <div class="grid-cell break">BREAK</div>
+                        {% else %}
+                            <div class="grid-cell selectable" id="cell-{{ day[:3] | upper }}_{{ slot.SLOT_NUMBER }}" onclick="handleCellClick(null, '{{ day[:3] | upper }}_{{ slot.SLOT_NUMBER }}', false, event)">
+                                <div class="grid-cell-content">
+                                    <span class="text-secondary" style="font-size: 10px;">Free</span>
+                                </div>
+                            </div>
+                        {% endif %}
+                    {% endfor %}
+                {% endfor %}
+            </div>
+        {% endif %}
+    </section>
+
+    <!-- Right Panel: Section Health metrics -->
+    <aside class="builder-side-panel" style="align-items:center; justify-content:flex-start; gap:24px;">
+        <h3 class="panel-title" style="align-self: flex-start;">Section Health</h3>
+        
+        <div id="health-progress" class="circular-progress" style="width: 120px; height: 120px;">
+            <div class="circular-progress-inner" id="health-score-value" style="width: 98px; height: 98px; font-size: 20px; font-weight: 700;">
+                0%
+            </div>
+        </div>
+        
+        <div style="font-size: 12px; color: var(--text-secondary); text-align:center;">
+            The Health Score reflects constraints: scheduled completeness, lack of overlapping conflicts, room capacity fits, and teacher workload strain.
+        </div>
+        
+        <a href="{{ url_for('conflict_monitor') }}" class="btn btn-danger" style="width:100%;">⚠️ Open Conflict Monitor</a>
+    </aside>
+</div>
+
+<!-- Modal: Assign Slot -->
+<div class="modal-overlay" id="assign-slot-modal">
+    <div class="modal-container">
+        <div class="modal-header">
+            <h3 class="modal-title">Assign Class Slot</h3>
+            <button class="modal-close" onclick="closeModal('assign-slot-modal')">×</button>
+        </div>
+        <form id="assign-slot-form">
+            <input type="hidden" id="modal_slot_id">
+            <div class="modal-body">
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <label for="assign_subject_faculty">Select Subject & Faculty</label>
+                    <select id="assign_subject_faculty" class="form-control" required>
+                        <option value="">-- Choose Subject --</option>
+                    </select>
+                </div>
+                
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <label for="assign_room">Room Selection</label>
+                    <select id="assign_room" class="form-control" required>
+                        <option value="">-- Choose Room --</option>
+                    </select>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <label for="assign_note">Notes / Directions</label>
+                    <input type="text" id="assign_note" class="form-control" placeholder="e.g. Guest lecture">
+                </div>
+
+                <div class="form-group" style="flex-direction:row; gap:10px; align-items:center;">
+                    <input type="checkbox" id="assign_substitute" value="1">
+                    <label for="assign_substitute">Mark as Substitution Class</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('assign-slot-modal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Assign Slot</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/schedule_builder.js') }}"></script>
+{% endblock %}

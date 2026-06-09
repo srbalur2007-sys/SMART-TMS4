@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Smart Timetable Management System{% endblock %}</title>
+    <!-- Stylesheets -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <span class="sidebar-brand-icon">⏰</span>
+                <span class="sidebar-brand-name">Smart TMS</span>
+            </div>
+            
+            <ul class="sidebar-menu">
+                {% if session.get('role') == 'admin' %}
+                    <li class="sidebar-menu-item {% if active_page == 'dashboard' %}active{% endif %}">
+                        <a href="{{ url_for('admin_dashboard') }}">🏠 Dashboard</a>
+                    </li>
+                    <li class="sidebar-menu-item {% if active_page == 'faculty' %}active{% endif %}">
+                        <a href="{{ url_for('manage_faculty') }}">👨‍🏫 Faculty</a>
+                    </li>
+                    <li class="sidebar-menu-item {% if active_page == 'subjects' %}active{% endif %}">
+                        <a href="{{ url_for('manage_subjects') }}">📚 Subjects</a>
+                    </li>
+                    <li class="sidebar-menu-item {% if active_page == 'sections' %}active{% endif %}">
+                        <a href="{{ url_for('manage_sections') }}">🏫 Sections</a>
+                    </li>
+                    <li class="sidebar-menu-item {% if active_page == 'students' %}active{% endif %}">
+                        <a href="{{ url_for('manage_students') }}">👩‍🎓 Students</a>
+                    </li>
+                    <li class="sidebar-menu-item {% if active_page == 'rooms' %}active{% endif %}">
+                        <a href="{{ url_for('manage_rooms') }}">🚪 Rooms</a>
+                    </li>
+                    <li class="sidebar-menu-item {% if active_page == 'timeslots' %}active{% endif %}">
+                        <a href="{{ url_for('manage_timeslots') }}">🕐 Time Slots</a>
+                    </li>
+                    <li class="sidebar-menu-item {% if active_page == 'scheduler' %}active{% endif %}">
+                        <a href="{{ url_for('schedule_builder') }}">📅 Schedule Builder</a>
+                    </li>
+                    <li class="sidebar-menu-item {% if active_page == 'conflicts' %}active{% endif %}">
+                        <a href="{{ url_for('conflict_monitor') }}">⚠️ Conflict Monitor</a>
+                    </li>
+                    <li class="sidebar-menu-item {% if active_page == 'audit' %}active{% endif %}">
+                        <a href="{{ url_for('audit_log') }}">🕵️ Audit Log</a>
+                    </li>
+                {% elif session.get('role') == 'faculty' %}
+                    <li class="sidebar-menu-item {% if active_page == 'dashboard' %}active{% endif %}">
+                        <a href="{{ url_for('faculty_dashboard') }}">🏠 Dashboard</a>
+                    </li>
+                {% elif session.get('role') == 'student' %}
+                    <li class="sidebar-menu-item {% if active_page == 'dashboard' %}active{% endif %}">
+                        <a href="{{ url_for('student_dashboard') }}">🏠 Dashboard</a>
+                    </li>
+                {% endif %}
+            </ul>
+            
+            <div class="sidebar-user">
+                <div class="user-avatar" style="background-color: {{ session.get('avatar_color', '#4F8EF7') }}">
+                    {{ session.get('initials', 'U') }}
+                </div>
+                <div class="user-info">
+                    <div class="user-name">{{ session.get('user_name', 'User') }}</div>
+                    <div class="user-role">{{ session.get('role', 'role') }}</div>
+                </div>
+                <a href="{{ url_for('logout') }}" title="Logout" style="text-decoration:none; font-size: 16px;">🔒</a>
+            </div>
+        </aside>
+
+        <!-- Main Body Frame -->
+        <main class="main-content">
+            <header class="top-header">
+                <div class="header-title">
+                    <h1>{% block header_title %}Dashboard{% endblock %}</h1>
+                </div>
+                <div class="header-actions">
+                    <span id="realtime-clock" class="realtime-clock">Loading Clock...</span>
+                </div>
+            </header>
+            
+            <div class="content-frame">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                            <script>
+                                document.addEventListener('DOMContentLoaded', () => {
+                                    if ("{{ category }}" === "error") {
+                                        Toast.error("{{ message }}");
+                                    } else if ("{{ category }}" === "success") {
+                                        Toast.success("{{ message }}");
+                                    } else if ("{{ category }}" === "warning") {
+                                        Toast.warning("{{ message }}");
+                                    } else {
+                                        Toast.info("{{ message }}");
+                                    }
+                                });
+                            </script>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+                
+                {% block content %}{% endblock %}
+            </div>
+        </main>
+    </div>
+
+    <!-- Scripts -->
+    <script src="{{ url_for('static', filename='js/toast.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

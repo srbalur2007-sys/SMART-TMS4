@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+
+{% block title %}Conflict Monitor - Smart TMS{% endblock %}
+{% block header_title %}Live Conflict Monitor Panel{% endblock %}
+
+{% block content %}
+<div class="glass-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 20px;">
+        <h3 style="font-size: 16px; font-weight:600;">System Conflict Detections</h3>
+        <button class="btn btn-primary" onclick="window.location.reload()">🔄 Re-Scan Databases</button>
+    </div>
+
+    <!-- Active Conflicts List Table -->
+    <div class="table-container">
+        <table class="custom-table">
+            <thead>
+                <tr>
+                    <th>Severity</th>
+                    <th>Type</th>
+                    <th>Conflict Description</th>
+                    <th>Action Link</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for conflict in conflicts_list %}
+                    <tr>
+                        <td>
+                            {% if conflict.severity == 'critical' %}
+                                <span class="badge badge-red">Critical</span>
+                            {% elif conflict.severity == 'warning' %}
+                                <span class="badge badge-amber">Warning</span>
+                            {% else %}
+                                <span class="badge badge-blue">Info</span>
+                            {% endif %}
+                        </td>
+                        <td><code style="font-family: Consolas;">{{ conflict.conflict_type }}</code></td>
+                        <td>{{ conflict.description }}</td>
+                        <td>
+                            {% if conflict.entities.sec_id %}
+                                <a href="{{ url_for('schedule_builder', sec_id=conflict.entities.sec_id) }}" class="btn btn-secondary" style="padding:6px 12px; font-size:12px; text-decoration:none;">🔧 Resolve</a>
+                            {% else %}
+                                <span style="color:var(--text-secondary); font-size:12px;">N/A</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="4" style="text-align: center; color:var(--text-secondary); padding: 40px;">
+                            <span style="font-size: 32px; display:block; margin-bottom:12px;">🎉</span>
+                            No conflicts detected! The database timetables are currently clean and conflict-free.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

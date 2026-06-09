@@ -1,0 +1,111 @@
+{% extends 'base.html' %}
+
+{% block title %}Manage Time Slots - Smart TMS{% endblock %}
+{% block header_title %}Institutional Day Structure{% endblock %}
+
+{% block content %}
+<div style="display: grid; grid-template-columns: 1fr 2fr; gap: 24px;">
+    <!-- Left Panel: Add Time Slot -->
+    <div class="glass-card">
+        <h3 style="font-size: 16px; font-weight: 600; margin-bottom: 20px;">Configure Time Slot</h3>
+        <form action="{{ url_for('add_timeslot') }}" method="POST">
+            <div class="form-group" style="margin-bottom: 12px;">
+                <label for="slot_day">Day of Week</label>
+                <select name="day" id="slot_day" class="form-control" required>
+                    <option value="Monday">Monday</option>
+                    <option value="Tuesday">Tuesday</option>
+                    <option value="Wednesday">Wednesday</option>
+                    <option value="Thursday">Thursday</option>
+                    <option value="Friday">Friday</option>
+                    <option value="Saturday">Saturday</option>
+                    <option value="Sunday">Sunday</option>
+                </select>
+            </div>
+            
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="slot_start">Start Time (24h)</label>
+                    <input type="text" name="start_time" id="slot_start" class="form-control" placeholder="09:00" required>
+                </div>
+                <div class="form-group">
+                    <label for="slot_end">End Time (24h)</label>
+                    <input type="text" name="end_time" id="slot_end" class="form-control" placeholder="10:00" required>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="slot_num">Slot Number</label>
+                    <input type="number" name="slot_number" id="slot_num" class="form-control" value="1" min="1" max="12" required>
+                </div>
+                <div class="form-group">
+                    <label for="slot_break">Is Recess / Break?</label>
+                    <select name="is_break" id="slot_break" class="form-control">
+                        <option value="0">Class Slot (Normal)</option>
+                        <option value="1">Break / Recess (Lunch)</option>
+                    </select>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="width: 100%; margin-bottom: 24px;">➕ Register Time Slot</button>
+        </form>
+
+        <h3 style="font-size: 16px; font-weight: 600; margin-bottom: 16px; border-top:1px solid var(--border); padding-top:20px;">Day Cloner Tool</h3>
+        <p style="font-size:12px; color:var(--text-secondary); margin-bottom:16px;">Copy time slots structure of one day to multiple other days instantly.</p>
+        <form action="{{ url_for('clone_day_slots') }}" method="POST">
+            <div class="form-group" style="margin-bottom: 12px;">
+                <label for="clone_from">Source Day</label>
+                <select name="from_day" id="clone_from" class="form-control" required>
+                    <option value="Monday">Monday</option>
+                    <option value="Tuesday">Tuesday</option>
+                    <option value="Wednesday">Wednesday</option>
+                    <option value="Thursday">Thursday</option>
+                    <option value="Friday">Friday</option>
+                    <option value="Saturday">Saturday</option>
+                </select>
+            </div>
+            <div class="form-group" style="margin-bottom: 20px;">
+                <label for="clone_to">Target Day</label>
+                <select name="to_day" id="clone_to" class="form-control" required>
+                    <option value="Tuesday">Tuesday</option>
+                    <option value="Wednesday">Wednesday</option>
+                    <option value="Thursday">Thursday</option>
+                    <option value="Friday">Friday</option>
+                    <option value="Saturday">Saturday</option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-secondary" style="width: 100%;">🔄 Clone Slot Layout Structure</button>
+        </form>
+    </div>
+
+    <!-- Right Panel: List & Timeline Previews -->
+    <div class="glass-card">
+        <h3 style="font-size: 16px; font-weight: 600; margin-bottom: 20px;">Institutions Active Day Layouts</h3>
+
+        {% for day, slots in slots_by_day.items() %}
+            <div style="margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 20px;">
+                <h4 style="font-size: 14px; font-weight: 600; color:var(--accent-blue); margin-bottom:12px;">{{ day }}</h4>
+                
+                <!-- Timeline Preview Block row -->
+                <div class="timeline-preview">
+                    {% for slot in slots %}
+                        <div class="timeline-block {% if slot.IS_BREAK %}break{% endif %}" style="position:relative;">
+                            <div class="timeline-block-num">
+                                {% if slot.IS_BREAK %}Break{% else %}Slot {{ slot.SLOT_NUMBER }}{% endif %}
+                            </div>
+                            <div class="timeline-block-time">{{ slot.START_TIME }} - {{ slot.END_TIME }}</div>
+                            
+                            <!-- Small delete icon -->
+                            <form action="{{ url_for('delete_timeslot', slot_id=slot.SLOT_ID) }}" method="POST" style="position:absolute; top:2px; right:2px; margin:0;">
+                                <button type="submit" class="btn-delete-confirm" style="background:none; border:none; color:var(--accent-red); cursor:pointer; font-size:9px;" title="Delete Slot">✕</button>
+                            </form>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        {% else %}
+            <p style="color:var(--text-secondary); text-align:center; padding: 40px;">No active time slots defined yet. Use the configuration form on the left to set up your day structure.</p>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

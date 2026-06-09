@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+
+{% block title %}Faculty Workspace - Smart TMS{% endblock %}
+{% block header_title %}Faculty Timetable Dashboard{% endblock %}
+
+{% block content %}
+<div style="display:grid; grid-template-columns: 2fr 1fr; gap:24px; margin-bottom:24px;">
+    <!-- Welcome Header -->
+    <div class="glass-card" style="margin-bottom:0; display:flex; flex-direction:column; justify-content:center;">
+        <h2 style="font-size:24px; font-weight:700; margin-bottom:8px;">Welcome back, {{ session.get('user_name') }}! 📚</h2>
+        <p style="color:var(--text-secondary); font-size:14px;">Here is your weekly academic schedule. Hover over any class block to check notes or settings.</p>
+    </div>
+    
+    <!-- Workload Progress Card -->
+    <div class="glass-card" style="margin-bottom:0; display:flex; flex-direction:column; justify-content:space-between;">
+        <h3 style="font-size:14px; text-transform:uppercase; color:var(--text-secondary); letter-spacing:0.5px;">Weekly Workload Progress</h3>
+        {% set pct = (fac_stats.hours_scheduled / fac_stats.max_hours) * 100 %}
+        <div style="display:flex; justify-content:space-between; font-size:18px; font-weight:700; margin-top:10px;">
+            <span>{{ fac_stats.hours_scheduled }} / {{ fac_stats.max_hours }} Hours</span>
+            <span style="color:var(--accent-teal);">{{ pct | int }}% Allocated</span>
+        </div>
+        <div style="height:8px; background-color:var(--bg-tertiary); border-radius:4px; overflow:hidden; width:100%; margin-top:8px;">
+            <div style="width: {{ pct }}%; height:100%; background-color: var(--accent-teal); border-radius:4px;"></div>
+        </div>
+    </div>
+</div>
+
+<!-- Timetable Grid -->
+<div class="glass-card">
+    <h3 style="font-size: 16px; font-weight:600; margin-bottom:20px;">My Weekly Schedule Matrix</h3>
+    
+    <div class="table-container" style="overflow-x:auto;">
+        {% if not days %}
+            <p style="padding:40px; text-align:center; color:var(--text-secondary);">No time slots configured yet.</p>
+        {% else %}
+            <table class="custom-table" style="width:100%; border:1px solid var(--border);">
+                <thead>
+                    <tr style="background-color: rgba(30,36,56,0.5);">
+                        <th>Day / Period</th>
+                        {% for slot in time_headers %}
+                            <th>Slot {{ slot.SLOT_NUMBER }}<br/><span style="font-size:10px; font-weight:normal; color:var(--text-secondary);">${slot.START_TIME}-${slot.END_TIME}</span></th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for day in days %}
+                        <tr>
+                            <td><b>{{ day }}</b></td>
+                            {% for slot in time_headers %}
+                                {% set slot_num = slot.SLOT_NUMBER %}
+                                {% set cell = matrix[day][slot_num] if matrix[day] else None %}
+                                
+                                {% if slot.IS_BREAK %}
+                                    <td style="background-color:rgba(42,48,80,0.15); text-align:center; color:var(--text-secondary); font-size:11px;">Break</td>
+                                {% elif cell %}
+                                    <td style="background-color:rgba(123,92,240,0.08); border-left: 3px solid var(--accent-purple);" title="Subject: {{ cell.SUB_NAME }}">
+                                        <div style="font-weight:700; font-size:13px; color:var(--text-primary);">{{ cell.SUB_CODE }}</div>
+                                        <div style="font-size:10px; color:var(--text-secondary); margin-top:2px;">Sec: {{ cell.SEC_NAME }} • Room: {{ cell.ROOM_NAME }}</div>
+                                        {% if cell.IS_SUBSTITUTE %}
+                                            <span style="font-size:9px; background:rgba(245,166,35,0.15); color:var(--accent-amber); padding:1px 3px; border-radius:2px; display:inline-block; margin-top:4px;">Substitution</span>
+                                        {% endif %}
+                                    </td>
+                                {% else %}
+                                    <td style="text-align:center; color:var(--text-secondary); font-size:12px;">Free</td>
+                                {% endif %}
+                            {% endfor %}
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

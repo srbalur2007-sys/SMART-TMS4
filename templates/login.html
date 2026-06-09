@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Timetable Management System - Login</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="auth-page">
+    <div class="auth-card {% if error %}shake{% endif %}">
+        <div class="auth-header">
+            <span class="auth-logo">⏰</span>
+            <h2 class="auth-title">{% if first_run %}Setup Institution Admin{% else %}Welcome back{% endif %}</h2>
+            <p class="auth-subtitle">{% if first_run %}Configure the initial administrator profile to begin.{% else %}Please sign in to access your timetable workspace.{% endif %}</p>
+        </div>
+
+        {% if first_run %}
+            <form action="{{ url_for('setup_admin') }}" method="POST">
+                <div class="form-group" style="margin-bottom: 16px;">
+                    <label for="admin_name">Full Name</label>
+                    <input type="text" id="admin_name" name="name" class="form-control" placeholder="Institution Administrator" required>
+                </div>
+                <div class="form-group" style="margin-bottom: 16px;">
+                    <label for="admin_username">Username (UID)</label>
+                    <input type="text" id="admin_username" name="uid" class="form-control" placeholder="admin" required>
+                </div>
+                <div class="form-group" style="margin-bottom: 16px;">
+                    <label for="admin_email">Email Address</label>
+                    <input type="email" id="admin_email" name="email" class="form-control" placeholder="admin@academy.edu" required>
+                </div>
+                <div class="form-group" style="margin-bottom: 24px;">
+                    <label for="admin_password">Password</label>
+                    <input type="password" id="admin_password" name="password" class="form-control" required>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Create Admin & Get Started →</button>
+            </form>
+        {% else %}
+            <form action="{{ url_for('login') }}" method="POST">
+                <!-- Role selector pills -->
+                <div class="form-group" style="margin-bottom: 20px;">
+                    <label>Workspace Role</label>
+                    <div class="pill-selector" id="role-pill-selector">
+                        <div class="pill-option active" data-role="admin">Admin</div>
+                        <div class="pill-option" data-role="faculty">Faculty</div>
+                        <div class="pill-option" data-role="student">Student</div>
+                    </div>
+                    <input type="hidden" name="role" id="login_role" value="admin">
+                </div>
+
+                <div class="form-group" style="margin-bottom: 16px;">
+                    <label for="login_uid">User ID / Username</label>
+                    <input type="text" id="login_uid" name="uid" class="form-control" placeholder="Enter UID" required>
+                </div>
+                
+                <div class="form-group" style="margin-bottom: 20px;">
+                    <label for="login_password">Password</label>
+                    <div style="position: relative;">
+                        <input type="password" id="login_password" name="password" class="form-control" required>
+                        <button type="button" id="toggle-pw" style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-secondary); cursor: pointer; font-size: 13px;">Show</button>
+                    </div>
+                </div>
+
+                {% if error %}
+                    <p style="color: var(--accent-red); font-size: 13px; margin-bottom: 16px; text-align: center;">{{ error }}</p>
+                {% endif %}
+
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Sign In →</button>
+            </form>
+        {% endif %}
+    </div>
+
+    <script src="{{ url_for('static', filename='js/toast.js') }}"></script>
+    <script>
+        // Pill toggle handler
+        document.querySelectorAll('#role-pill-selector .pill-option').forEach(pill => {
+            pill.addEventListener('click', () => {
+                document.querySelectorAll('#role-pill-selector .pill-option').forEach(p => p.classList.remove('active'));
+                pill.classList.add('active');
+                document.getElementById('login_role').value = pill.getAttribute('data-role');
+            });
+        });
+
+        // Show/hide password
+        const togglePw = document.getElementById('toggle-pw');
+        const pwInput = document.getElementById('login_password');
+        if (togglePw && pwInput) {
+            togglePw.addEventListener('click', () => {
+                if (pwInput.type === 'password') {
+                    pwInput.type = 'text';
+                    togglePw.textContent = 'Hide';
+                } else {
+                    pwInput.type = 'password';
+                    togglePw.textContent = 'Show';
+                }
+            });
+        }
+    </script>
+</body>
+</html>

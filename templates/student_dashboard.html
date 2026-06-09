@@ -1,0 +1,106 @@
+{% extends 'base.html' %}
+
+{% block title %}Student Hub - Smart TMS{% endblock %}
+{% block header_title %}Student Hub Dashboard{% endblock %}
+
+{% block content %}
+<div style="display:grid; grid-template-columns: 2fr 1fr; gap:24px; margin-bottom:24px;">
+    <!-- Welcome Header -->
+    <div class="glass-card" style="margin-bottom:0;">
+        <h2 style="font-size:24px; font-weight:700; margin-bottom:8px;">Welcome back, {{ session.get('user_name') }}! 👋</h2>
+        <p style="color:var(--text-secondary); font-size:14px;">Here is your class section timetable. Check your classes, tutor names, and classroom venues below.</p>
+    </div>
+    
+    <!-- Student Profile Card -->
+    <div class="glass-card" style="margin-bottom:0; display:flex; gap:16px; align-items:center;">
+        <div class="user-avatar" style="width: 60px; height: 60px; font-size: 20px; background-color: {{ session.get('avatar_color', '#4F8EF7') }}">
+            {{ session.get('initials', 'S') }}
+        </div>
+        <div>
+            <h4 style="font-size:16px; font-weight:700;">{{ session.get('user_name') }}</h4>
+            <div style="font-size:12px; color:var(--text-secondary); margin-top:2px;">
+                Roll Number: <b>{{ stud_profile.ROLL }}</b><br/>
+                Class Section: <b>{{ stud_profile.SEC_NAME or 'Unassigned' }}</b><br/>
+                Batch Year: <b>{{ stud_profile.BATCH_YEAR }}</b>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="glass-card" style="margin-bottom: 20px; display:flex; justify-content:space-between; align-items:center;">
+    <div class="search-container">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="timetable-subject-search" class="form-control search-input" placeholder="Search / Highlight subject code..." onkeyup="highlightSubject()">
+    </div>
+    
+    <div>
+        <a href="{{ url_for('export_pdf', sec_id=stud_profile.SEC_ID) }}" class="btn btn-secondary" target="_blank">📄 Download Schedule PDF</a>
+    </div>
+</div>
+
+<!-- Timetable Grid -->
+<div class="glass-card">
+    <h3 style="font-size: 16px; font-weight:600; margin-bottom:20px;">Section Class Schedule Matrix</h3>
+    
+    <div class="table-container" style="overflow-x:auto;">
+        {% if not days %}
+            <p style="padding:40px; text-align:center; color:var(--text-secondary);">No time slots configured yet.</p>
+        {% else %}
+            <table class="custom-table" style="width:100%; border:1px solid var(--border);">
+                <thead>
+                    <tr style="background-color: rgba(30,36,56,0.5);">
+                        <th>Day / Period</th>
+                        {% for slot in time_headers %}
+                            <th>Slot {{ slot.SLOT_NUMBER }}<br/><span style="font-size:10px; font-weight:normal; color:var(--text-secondary);">${slot.START_TIME}-${slot.END_TIME}</span></th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for day in days %}
+                        <tr>
+                            <td><b>{{ day }}</b></td>
+                            {% for slot in time_headers %}
+                                {% set slot_num = slot.SLOT_NUMBER %}
+                                {% set cell = matrix[day][slot_num] if matrix[day] else None %}
+                                
+                                {% if slot.IS_BREAK %}
+                                    <td style="background-color:rgba(42,48,80,0.15); text-align:center; color:var(--text-secondary); font-size:11px;">Break</td>
+                                {% elif cell %}
+                                    {% set code = cell.SUB_CODE | lower %}
+                                    <td class="timetable-cell" data-code="{{ code }}" style="background-color:rgba(79,142,247,0.08); border-left: 3px solid var(--accent-blue); transition: background-color 0.3s ease;" title="Tutor: {{ cell.FAC_NAME }}">
+                                        <div style="font-weight:700; font-size:13px; color:var(--text-primary);">{{ cell.SUB_CODE }}</div>
+                                        <div style="font-size:10px; color:var(--text-secondary); margin-top:2px;">Tutor: {{ cell.FAC_INITIALS }} • Room: RM-{{ cell.ROOM_NAME }}</div>
+                                        {% if cell.IS_SUBSTITUTE %}
+                                            <span style="font-size:9px; background:rgba(245,166,35,0.15); color:var(--accent-amber); padding:1px 3px; border-radius:2px; display:inline-block; margin-top:4px;">Substitute</span>
+                                        {% endif %}
+                                    </td>
+                                {% else %}
+                                    <td style="text-align:center; color:var(--text-secondary); font-size:12px;">-</td>
+                                {% endif %}
+                            {% endfor %}
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function highlightSubject() {
+        const query = document.getElementById('timetable-subject-search').value.toLowerCase().trim();
+        document.querySelectorAll('.timetable-cell').forEach(cell => {
+            const code = cell.getAttribute('data-code');
+            if (query && code.includes(query)) {
+                cell.style.backgroundColor = 'rgba(0, 212, 170, 0.2)'; // bright teal highlight
+                cell.style.borderColor = 'var(--accent-teal)';
+            } else {
+                cell.style.backgroundColor = 'rgba(79, 142, 247, 0.08)';
+                cell.style.borderColor = 'var(--accent-blue)';
+            }
+        });
+    }
+</script>
+{% endblock %}

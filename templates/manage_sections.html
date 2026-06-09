@@ -1,0 +1,163 @@
+{% extends 'base.html' %}
+
+{% block title %}Manage Sections - Smart TMS{% endblock %}
+{% block header_title %}Academic Sections & Semesters{% endblock %}
+
+{% block content %}
+<div class="glass-card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <h3 style="font-size: 16px; font-weight: 600;">Academic Sections Directory</h3>
+        <button class="btn btn-primary" onclick="openModal('add-section-modal')">➕ Create Section</button>
+    </div>
+
+    <!-- Sections Grid -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px;">
+        {% for sec in sections_list %}
+            <div class="stat-card" style="display:flex; flex-direction:column; align-items:stretch; gap:12px; padding:20px; min-height:160px; justify-content:space-between; before:{content:none}; border-left: 4px solid var(--accent-purple);">
+                <div style="display:flex; justify-content:space-between; align-items:start;">
+                    <div>
+                        <h4 style="font-size: 18px; font-weight:700; color:var(--text-primary);">{{ sec.NAME }}</h4>
+                        <span style="font-size: 12px; color:var(--text-secondary); font-family: Consolas;">ID: {{ sec.SEC_ID }}</span>
+                    </div>
+                    
+                    <!-- Health score circular progress display -->
+                    {% set score = sec.health_score %}
+                    {% set degrees = (score / 100) * 360 %}
+                    {% set color = 'var(--accent-red)' %}
+                    {% if score >= 75 %}
+                        {% set color = 'var(--accent-teal)' %}
+                    {% elif score >= 45 %}
+                        {% set color = 'var(--accent-amber)' %}
+                    {% endif %}
+                    <div class="health-score-circle" title="Timetable Health Score: {{ score }}%">
+                        <div class="circular-progress" style="background: conic-gradient({{ color }} {{ degrees }}deg, var(--bg-tertiary) {{ degrees }}deg);">
+                            <div class="circular-progress-inner">
+                                {{ score }}%
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display:flex; flex-direction:column; gap:4px; font-size:13px;">
+                    <div>Department: <b>{{ sec.DEPARTMENT }}</b></div>
+                    <div>Semester Period: <b>Semester {{ sec.SEMESTER }}</b></div>
+                    <div>Section Student Strength: <b>{{ sec.STRENGTH }} Students</b></div>
+                    
+                    <!-- Completeness ProgressBar -->
+                    {% set comp_pct = sec.completeness_pct %}
+                    <div style="margin-top: 8px;">
+                        <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-secondary); margin-bottom:4px;">
+                            <span>Weekly Schedule Load</span>
+                            <span>{{ sec.scheduled_hours }}/{{ sec.total_hours_required }} hrs ({{ comp_pct | int }}%)</span>
+                        </div>
+                        <div style="height:4px; background-color:var(--bg-tertiary); border-radius:2px; overflow:hidden; width:100%;">
+                            <div style="width: {{ comp_pct }}%; height:100%; background-color: var(--accent-blue); border-radius:2px;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display:flex; justify-content:flex-end; gap:8px; border-top: 1px solid var(--border); padding-top:12px; margin-top:4px;">
+                    <button class="btn btn-secondary btn-icon-only" style="padding:6px; font-size:13px;" onclick="editSection('{{ sec.SEC_ID }}', '{{ sec.NAME }}', '{{ sec.DEPARTMENT }}', {{ sec.SEMESTER }}, {{ sec.STRENGTH }})" title="Edit Properties">✏️</button>
+                    <form action="{{ url_for('delete_section', sec_id=sec.SEC_ID) }}" method="POST" style="display:inline; margin:0;">
+                        <button type="submit" class="btn btn-danger btn-icon-only btn-delete-confirm" style="padding:6px; font-size:13px;" title="Delete Section">🗑️</button>
+                    </form>
+                </div>
+            </div>
+        {% else %}
+            <div class="glass-card" style="grid-column: 1 / -1; text-align:center; padding: 40px; color:var(--text-secondary);">
+                No academic class sections configured yet. Click Create Section to add one.
+            </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Modal: Create Section -->
+<div class="modal-overlay" id="add-section-modal">
+    <div class="modal-container">
+        <div class="modal-header">
+            <h3 class="modal-title">Create Class Section</h3>
+            <button class="modal-close" onclick="closeModal('add-section-modal')">×</button>
+        </div>
+        <form action="{{ url_for('add_section') }}" method="POST">
+            <div class="modal-body">
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <label for="sec_name">Section Name / Title</label>
+                    <input type="text" name="name" id="sec_name" class="form-control" placeholder="CSE-A" required>
+                </div>
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <label for="sec_id">Section Code ID</label>
+                    <input type="text" name="sec_id" id="sec_id" class="form-control" placeholder="CSE-A-S5" required>
+                </div>
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <label for="sec_dept">Department</label>
+                    <input type="text" name="department" id="sec_dept" class="form-control" placeholder="Computer Science" required>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="sec_sem">Semester</label>
+                        <input type="number" name="semester" id="sec_sem" class="form-control" value="1" min="1" max="10" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="sec_strength">Student Capacity Strength</label>
+                        <input type="number" name="strength" id="sec_strength" class="form-control" value="60" min="5" max="200" required>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('add-section-modal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Create Section</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Edit Section -->
+<div class="modal-overlay" id="edit-section-modal">
+    <div class="modal-container">
+        <div class="modal-header">
+            <h3 class="modal-title">Edit Section Parameters</h3>
+            <button class="modal-close" onclick="closeModal('edit-section-modal')">×</button>
+        </div>
+        <form action="{{ url_for('edit_section_submit') }}" method="POST">
+            <input type="hidden" name="sec_id" id="edit_sec_id">
+            <div class="modal-body">
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <label for="edit_sec_name">Section Name / Title</label>
+                    <input type="text" name="name" id="edit_sec_name" class="form-control" required>
+                </div>
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <label for="edit_sec_dept">Department</label>
+                    <input type="text" name="department" id="edit_sec_dept" class="form-control" required>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="edit_sec_sem">Semester</label>
+                        <input type="number" name="semester" id="edit_sec_sem" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="edit_sec_strength">Student Strength Capacity</label>
+                        <input type="number" name="strength" id="edit_sec_strength" class="form-control" required>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('edit-section-modal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function editSection(secId, name, dept, sem, strength) {
+        document.getElementById('edit_sec_id').value = secId;
+        document.getElementById('edit_sec_name').value = name;
+        document.getElementById('edit_sec_dept').value = dept;
+        document.getElementById('edit_sec_sem').value = sem;
+        document.getElementById('edit_sec_strength').value = strength;
+        openModal('edit-section-modal');
+    }
+</script>
+{% endblock %}

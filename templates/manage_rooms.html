@@ -1,0 +1,252 @@
+{% extends 'base.html' %}
+
+{% block title %}Manage Rooms - Smart TMS{% endblock %}
+{% block header_title %}Room Directory & Occupancies{% endblock %}
+
+{% block content %}
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+    <!-- Left Panel: Rooms CRUD -->
+    <div class="glass-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <h3 style="font-size: 16px; font-weight: 600;">Institutions Rooms</h3>
+            <button class="btn btn-primary" onclick="openModal('add-room-modal')">➕ Add Room</button>
+        </div>
+
+        <div class="table-container">
+            <table class="custom-table">
+                <thead>
+                    <tr>
+                        <th>Room ID</th>
+                        <th>Name</th>
+                        <th>Capacity</th>
+                        <th>Type</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in rooms_list %}
+                        <tr style="cursor: pointer;" onclick="loadRoomAvailability('{{ r.ROOM_ID }}', '{{ r.NAME }}')">
+                            <td><code style="font-family: Consolas; font-weight:700;">{{ r.ROOM_ID }}</code></td>
+                            <td><b>{{ r.NAME }}</b><br/><span style="color:var(--text-secondary); font-size:11px;">Building: {{ r.BUILDING or 'N/A' }}</span></td>
+                            <td><span class="badge badge-purple">{{ r.CAPACITY }} Seats</span></td>
+                            <td>
+                                {% if r.TYPE == 'Lab' %}
+                                    <span class="badge badge-teal">Lab</span>
+                                {% elif r.TYPE == 'Classroom' %}
+                                    <span class="badge badge-blue">Classroom</span>
+                                {% else %}
+                                    <span class="badge badge-purple">Seminar Hall</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if r.IS_AVAILABLE %}
+                                    <span class="badge badge-teal">Available</span>
+                                {% else %}
+                                    <span class="badge badge-red" style="opacity: 0.6;">Maintenance</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div style="display: flex; gap: 8px;" onclick="event.stopPropagation()">
+                                    <button class="btn btn-secondary btn-icon-only" onclick="editRoom('{{ r.ROOM_ID }}', '{{ r.NAME }}', {{ r.CAPACITY }}, '{{ r.TYPE }}', '{{ r.BUILDING }}', {{ r.IS_AVAILABLE }})" title="Edit Details">✏️</button>
+                                    <form action="{{ url_for('delete_room', room_id=r.ROOM_ID) }}" method="POST" style="display: inline;">
+                                        <button type="submit" class="btn btn-danger btn-icon-only btn-delete-confirm" title="Remove Room">🗑️</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="6" style="text-align: center; color: var(--text-secondary);">No rooms registered yet. Click Add Room to create.</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p style="font-size:12px; color:var(--text-secondary); margin-top:10px; text-align:center;">💡 Click a room row to view its weekly occupancy grid below.</p>
+    </div>
+
+    <!-- Right Panel: Occupancy View -->
+    <div class="glass-card">
+        <h3 style="font-size: 16px; font-weight: 600; margin-bottom: 20px;" id="occupancy-title">Room Weekly Occupancy Matrix</h3>
+        <div id="room-occupancy-container" style="overflow-x: auto;">
+            <p style="color:var(--text-secondary); font-size:12px; text-align:center;">Select a room on the left to see its weekly reservation schedule.</p>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Add Room -->
+<div class="modal-overlay" id="add-room-modal">
+    <div class="modal-container">
+        <div class="modal-header">
+            <h3 class="modal-title">Register Room / Venue</h3>
+            <button class="modal-close" onclick="closeModal('add-room-modal')">×</button>
+        </div>
+        <form action="{{ url_for('add_room') }}" method="POST">
+            <div class="modal-body">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="room_name">Room Name</label>
+                        <input type="text" name="name" id="room_name" class="form-control" placeholder="Room 102" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="room_id_inp">Room Code ID</label>
+                        <input type="text" name="room_id" id="room_id_inp" class="form-control" placeholder="RM-102" required>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="room_capacity">Capacity (Seats)</label>
+                        <input type="number" name="capacity" id="room_capacity" class="form-control" value="60" min="5" max="500" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="room_type">Type</label>
+                        <select name="type" id="room_type" class="form-control" required>
+                            <option value="Classroom">Classroom</option>
+                            <option value="Lab">Lab</option>
+                            <option value="Seminar Hall">Seminar Hall</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="room_building">Building / Wing</label>
+                        <input type="text" name="building" id="room_building" class="form-control" placeholder="Main Block">
+                    </div>
+                    <div class="form-group">
+                        <label for="room_avail">Availability Status</label>
+                        <select name="is_available" id="room_avail" class="form-control">
+                            <option value="1">Available</option>
+                            <option value="0">Maintenance (Unavailable)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('add-room-modal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Room</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Edit Room -->
+<div class="modal-overlay" id="edit-room-modal">
+    <div class="modal-container">
+        <div class="modal-header">
+            <h3 class="modal-title">Edit Room Parameters</h3>
+            <button class="modal-close" onclick="closeModal('edit-room-modal')">×</button>
+        </div>
+        <form action="{{ url_for('edit_room_submit') }}" method="POST">
+            <input type="hidden" name="room_id" id="edit_room_id">
+            <div class="modal-body">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="edit_room_name">Room Name</label>
+                        <input type="text" name="name" id="edit_room_name" class="form-control" required>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="edit_room_capacity">Capacity</label>
+                        <input type="number" name="capacity" id="edit_room_capacity" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="edit_room_type">Type</label>
+                        <select name="type" id="edit_room_type" class="form-control" required>
+                            <option value="Classroom">Classroom</option>
+                            <option value="Lab">Lab</option>
+                            <option value="Seminar Hall">Seminar Hall</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="edit_room_building">Building</label>
+                        <input type="text" name="building" id="edit_room_building" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label for="edit_room_avail">Availability Status</label>
+                        <select name="is_available" id="edit_room_avail" class="form-control">
+                            <option value="1">Available</option>
+                            <option value="0">Maintenance (Unavailable)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('edit-room-modal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function editRoom(roomId, name, capacity, type, building, isAvail) {
+        document.getElementById('edit_room_id').value = roomId;
+        document.getElementById('edit_room_name').value = name;
+        document.getElementById('edit_room_capacity').value = capacity;
+        document.getElementById('edit_room_type').value = type;
+        document.getElementById('edit_room_building').value = building;
+        document.getElementById('edit_room_avail').value = isAvail;
+        openModal('edit-room-modal');
+    }
+
+    function loadRoomAvailability(roomId, name) {
+        document.getElementById('occupancy-title').innerText = `Occupancy Matrix: Room ${name}`;
+        const container = document.getElementById('room-occupancy-container');
+        container.innerHTML = '<div style="color:var(--text-secondary); text-align:center;">Analyzing occupancy schedules...</div>';
+
+        fetch(`/api/timetable/room/${roomId}`)
+            .then(res => res.json())
+            .then(data => {
+                if (!data.days || data.days.length === 0) {
+                    container.innerHTML = '<div style="color: var(--text-secondary); text-align:center; padding: 20px;">No time slots are configured yet. Add time slots in the Time Slots manager first!</div>';
+                    return;
+                }
+                
+                let html = `
+                    <table class="custom-table" style="width: 100%; border: 1px solid var(--border);">
+                        <thead>
+                            <tr style="background-color: rgba(30,36,56,0.5);">
+                                <th>Day</th>
+                `;
+                
+                data.time_headers.forEach(slot => {
+                    html += `<th>Slot ${slot.SLOT_NUMBER}<br/><span style="font-size:10px; font-weight:normal; color:var(--text-secondary);">${slot.START_TIME}-${slot.END_TIME}</span></th>`;
+                });
+                html += `</tr></thead><tbody>`;
+
+                data.days.forEach(day => {
+                    html += `<tr><td><b>${day}</b></td>`;
+                    data.time_headers.forEach(slot => {
+                        const cell = data.matrix[day] && data.matrix[day][slot.SLOT_NUMBER];
+                        if (slot.IS_BREAK) {
+                            html += `<td style="background-color:rgba(42,48,80,0.15); text-align:center; color:var(--text-secondary); font-size:11px;">Break</td>`;
+                        } else if (cell) {
+                            html += `
+                                <td style="background-color:rgba(0, 212, 170, 0.08); border-left: 3px solid var(--accent-teal);">
+                                    <div style="font-weight:600; font-size:12px;">${cell.SUB_CODE}</div>
+                                    <div style="font-size:10px; color:var(--text-secondary);">${cell.SEC_NAME} • ${cell.FAC_INITIALS}</div>
+                                </td>
+                            `;
+                        } else {
+                            html += `<td style="text-align:center; color:var(--text-secondary); font-size:12px;">Free</td>`;
+                        }
+                    });
+                    html += `</tr>`;
+                });
+                
+                html += `</tbody></table>`;
+                container.innerHTML = html;
+            })
+            .catch(err => {
+                console.error(err);
+                container.innerHTML = '<div style="color: var(--accent-red); text-align:center; padding:20px;">Failed to load room matrix.</div>';
+            });
+    }
+</script>
+{% endblock %}

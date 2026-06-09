@@ -1,0 +1,188 @@
+{% extends 'base.html' %}
+
+{% block title %}Manage Students - Smart TMS{% endblock %}
+{% block header_title %}Student Registry Roster{% endblock %}
+
+{% block content %}
+<div class="glass-card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <h3 style="font-size: 16px; font-weight: 600;">Enrolled Student List</h3>
+        <button class="btn btn-primary" onclick="openModal('add-student-modal')">➕ Enroll Student</button>
+    </div>
+
+    <!-- Student List Table -->
+    <div class="table-container">
+        <table class="custom-table">
+            <thead>
+                <tr>
+                    <th>UID</th>
+                    <th>Roll No</th>
+                    <th>Full Name</th>
+                    <th>Email</th>
+                    <th>Class Section</th>
+                    <th>Batch Year</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in students_list %}
+                    <tr>
+                        <td><code style="font-family: Consolas;">{{ s.SID }}</code></td>
+                        <td><b>{{ s.ROLL }}</b></td>
+                        <td>
+                            <div style="display:flex; align-items:center; gap:8px;">
+                                <div class="user-avatar" style="width:28px; height:28px; font-size:10px; background-color: {{ s.AVATAR_COLOR }}">
+                                    {{ s.NAME[0] }}
+                                </div>
+                                <b>{{ s.NAME }}</b>
+                            </div>
+                        </td>
+                        <td>{{ s.EMAIL or '-' }}</td>
+                        <td><span class="badge badge-purple">{{ s.SEC_NAME or 'Unassigned' }}</span></td>
+                        <td>{{ s.BATCH_YEAR }}</td>
+                        <td>
+                            <div style="display: flex; gap: 8px;">
+                                <button class="btn btn-secondary btn-icon-only" onclick="editStudent('{{ s.SID }}', '{{ s.NAME }}', '{{ s.ROLL }}', '{{ s.EMAIL }}', '{{ s.PHONE }}', '{{ s.SEC_ID }}', {{ s.BATCH_YEAR }})" title="Edit Details">✏️</button>
+                                <form action="{{ url_for('delete_student', sid=s.SID) }}" method="POST" style="display: inline;">
+                                    <button type="submit" class="btn btn-danger btn-icon-only btn-delete-confirm" title="Remove Student">🗑️</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="7" style="text-align: center; color: var(--text-secondary);">No student accounts found. Click Enroll Student.</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal: Enroll Student -->
+<div class="modal-overlay" id="add-student-modal">
+    <div class="modal-container">
+        <div class="modal-header">
+            <h3 class="modal-title">Enroll Student Account</h3>
+            <button class="modal-close" onclick="closeModal('add-student-modal')">×</button>
+        </div>
+        <form action="{{ url_for('add_student') }}" method="POST">
+            <div class="modal-body">
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <label for="student_name">Full Name</label>
+                    <input type="text" name="name" id="student_name" class="form-control" required placeholder="Gaurav Sharma">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="student_uid">User ID / Username</label>
+                        <input type="text" name="uid" id="student_uid" class="form-control" required placeholder="gsharma">
+                    </div>
+                    <div class="form-group">
+                        <label for="student_roll">Roll Number</label>
+                        <input type="text" name="roll" id="student_roll" class="form-control" required placeholder="2024CS042">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="student_email">Email</label>
+                        <input type="email" name="email" id="student_email" class="form-control" required placeholder="gaurav@student.edu">
+                    </div>
+                    <div class="form-group">
+                        <label for="student_phone">Phone</label>
+                        <input type="text" name="phone" id="student_phone" class="form-control" placeholder="+918765432109">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="student_sec">Class Section Scope</label>
+                        <select name="sec_id" id="student_sec" class="form-control" required>
+                            <option value="">-- Choose Section --</option>
+                            {% for sec in sections_list %}
+                                <option value="{{ sec.SEC_ID }}">{{ sec.NAME }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="student_batch">Batch Year</label>
+                        <input type="number" name="batch_year" id="student_batch" class="form-control" value="2024" min="2010" max="2035" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="student_pw">Account Password</label>
+                    <input type="text" name="password" id="student_pw" class="form-control" value="Student@123" required>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('add-student-modal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Enroll Student</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Edit Student -->
+<div class="modal-overlay" id="edit-student-modal">
+    <div class="modal-container">
+        <div class="modal-header">
+            <h3 class="modal-title">Edit Student Account Details</h3>
+            <button class="modal-close" onclick="closeModal('edit-student-modal')">×</button>
+        </div>
+        <form action="{{ url_for('edit_student_submit') }}" method="POST">
+            <input type="hidden" name="sid" id="edit_sid">
+            <div class="modal-body">
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <label for="edit_stud_name">Full Name</label>
+                    <input type="text" name="name" id="edit_stud_name" class="form-control" required>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="edit_stud_roll">Roll Number</label>
+                        <input type="text" name="roll" id="edit_stud_roll" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="edit_stud_email">Email</label>
+                        <input type="email" name="email" id="edit_stud_email" class="form-control" required>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="edit_stud_phone">Phone</label>
+                        <input type="text" name="phone" id="edit_stud_phone" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label for="edit_stud_sec">Class Section Scope</label>
+                        <select name="sec_id" id="edit_stud_sec" class="form-control" required>
+                            {% for sec in sections_list %}
+                                <option value="{{ sec.SEC_ID }}">{{ sec.NAME }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="edit_stud_batch">Batch Year</label>
+                    <input type="number" name="batch_year" id="edit_stud_batch" class="form-control" required>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('edit-student-modal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function editStudent(sid, name, roll, email, phone, secId, batchYear) {
+        document.getElementById('edit_sid').value = sid;
+        document.getElementById('edit_stud_name').value = name;
+        document.getElementById('edit_stud_roll').value = roll;
+        document.getElementById('edit_stud_email').value = email;
+        document.getElementById('edit_stud_phone').value = phone;
+        document.getElementById('edit_stud_sec').value = secId;
+        document.getElementById('edit_stud_batch').value = batchYear;
+        openModal('edit-student-modal');
+    }
+</script>
+{% endblock %}

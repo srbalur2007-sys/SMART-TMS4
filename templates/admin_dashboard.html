@@ -1,0 +1,102 @@
+{% extends 'base.html' %}
+
+{% block title %}Admin Dashboard - Smart TMS{% endblock %}
+{% block header_title %}Institutional Overview{% endblock %}
+
+{% block content %}
+<!-- Stats Cards Grid -->
+<div class="stats-grid">
+    <div class="stat-card blue">
+        <div class="stat-icon">👨‍🏫</div>
+        <div class="stat-content">
+            <span class="stat-value">{{ stats.faculty_count }}</span>
+            <span class="stat-label">Faculty Accounts</span>
+        </div>
+    </div>
+    
+    <div class="stat-card purple">
+        <div class="stat-icon">👩‍🎓</div>
+        <div class="stat-content">
+            <span class="stat-value">{{ stats.student_count }}</span>
+            <span class="stat-label">Registered Students</span>
+        </div>
+    </div>
+    
+    <div class="stat-card teal">
+        <div class="stat-icon">📚</div>
+        <div class="stat-content">
+            <span class="stat-value">{{ stats.subject_count }}</span>
+            <span class="stat-label">Academic Subjects</span>
+        </div>
+    </div>
+
+    <div class="stat-card blue">
+        <div class="stat-icon">🗓️</div>
+        <div class="stat-content">
+            <span class="stat-value">{{ stats.scheduled_count }}</span>
+            <span class="stat-label">Scheduled Slots</span>
+        </div>
+    </div>
+
+    <div class="stat-card {% if stats.conflict_count > 0 %}red{% else %}teal{% endif %}" {% if stats.conflict_count > 0 %}style="cursor: pointer;" onclick="window.location.href='{{ url_for('conflict_monitor') }}'"{% endif %}>
+        <div class="stat-icon">⚠️</div>
+        <div class="stat-content">
+            <span class="stat-value">{{ stats.conflict_count }}</span>
+            <span class="stat-label">Conflicts Detected</span>
+        </div>
+    </div>
+
+    <div class="stat-card amber">
+        <div class="stat-icon">🚪</div>
+        <div class="stat-content">
+            <span class="stat-value">{{ stats.room_count }}</span>
+            <span class="stat-label">Rooms / Venues</span>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Actions & Audit Trail -->
+<div style="display: grid; grid-template-columns: 1fr 2fr; gap: 24px;">
+    <!-- Quick Actions Card -->
+    <div class="glass-card">
+        <h3 style="font-size: 16px; font-weight: 600; margin-bottom: 20px;">Quick Workspace Shortcuts</h3>
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+            <a href="{{ url_for('schedule_builder') }}" class="btn btn-primary" style="justify-content: flex-start; text-decoration: none;">📅 Open Schedule Builder</a>
+            <a href="{{ url_for('conflict_monitor') }}" class="btn btn-danger" style="justify-content: flex-start; text-decoration: none;">⚠️ View Active Conflicts</a>
+            <a href="{{ url_for('manage_timeslots') }}" class="btn btn-secondary" style="justify-content: flex-start; text-decoration: none;">🕐 Define Day Structure</a>
+            <a href="{{ url_for('manage_faculty') }}" class="btn btn-secondary" style="justify-content: flex-start; text-decoration: none;">👨‍🏫 Register Faculty Members</a>
+        </div>
+    </div>
+
+    <!-- Audit Logs List -->
+    <div class="glass-card">
+        <h3 style="font-size: 16px; font-weight: 600; margin-bottom: 20px;">Recent Activity Trails</h3>
+        <div class="table-container">
+            <table class="custom-table">
+                <thead>
+                    <tr>
+                        <th>Operator ID</th>
+                        <th>Action Performed</th>
+                        <th>Target Scope</th>
+                        <th>Timestamp</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in recent_logs %}
+                        <tr>
+                            <td><code style="font-family: Consolas;">{{ log.UID }}</code></td>
+                            <td>{{ log.ACTION }}</td>
+                            <td><span class="badge badge-blue">{{ log.TARGET_TABLE }}</span></td>
+                            <td style="color: var(--text-secondary); font-size: 12px;">{{ log.TIMESTAMP }}</td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="4" style="text-align: center; color: var(--text-secondary);">No action events recorded yet.</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

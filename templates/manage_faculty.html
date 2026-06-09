@@ -1,0 +1,285 @@
+{% extends 'base.html' %}
+
+{% block title %}Manage Faculty - Smart TMS{% endblock %}
+{% block header_title %}Faculty Directory{% endblock %}
+
+{% block content %}
+<div class="glass-card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <div class="search-container">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="faculty-search" class="form-control search-input" placeholder="Search by name, department or initials..." onkeyup="filterFacultyTable()">
+        </div>
+        <button class="btn btn-primary" onclick="openModal('add-faculty-modal')">➕ Register Faculty</button>
+    </div>
+
+    <!-- Faculty List Table -->
+    <div class="table-container">
+        <table class="custom-table" id="faculty-table">
+            <thead>
+                <tr>
+                    <th>Initials</th>
+                    <th>Full Name</th>
+                    <th>Department</th>
+                    <th>Designation</th>
+                    <th>Weekly Workload</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for f in faculty_list %}
+                    <tr class="faculty-row" data-name="{{ f.NAME.lower() }}" data-dept="{{ f.DEPARTMENT.lower() }}" data-init="{{ f.INITIALS.lower() }}">
+                        <td>
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                <div class="user-avatar" style="width: 32px; height: 32px; font-size: 11px; background-color: {{ f.AVATAR_COLOR }}">
+                                    {{ f.INITIALS }}
+                                </div>
+                                <code style="font-family: Consolas; font-weight:700;">{{ f.INITIALS }}</code>
+                            </div>
+                        </td>
+                        <td><b>{{ f.NAME }}</b><br/><span style="color: var(--text-secondary); font-size: 12px;">UID: {{ f.UID }}</span></td>
+                        <td>{{ f.DEPARTMENT }}</td>
+                        <td>{{ f.DESIGNATION }}</td>
+                        <td style="width: 200px;">
+                            {% set pct = (f.active_slots / f.MAX_HOURS_PER_WEEK) * 100 %}
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <div style="flex: 1; height: 6px; background-color: var(--bg-tertiary); border-radius: 3px; overflow: hidden;">
+                                    <div style="width: {{ pct }}%; height: 100%; background-color: {% if pct > 100 %}var(--accent-red){% elif pct >= 80 %}var(--accent-amber){% else %}var(--accent-teal){% endif %}; border-radius: 3px;"></div>
+                                </div>
+                                <span style="font-size: 12px; font-weight: 500;">{{ f.active_slots }}/{{ f.MAX_HOURS_PER_WEEK }}h</span>
+                            </div>
+                        </td>
+                        <td>
+                            <div style="display: flex; gap: 8px;">
+                                <button class="btn btn-secondary btn-icon-only" onclick="viewFacultySchedule('{{ f.FID }}', '{{ f.NAME }}')" title="View Schedule">📅</button>
+                                <button class="btn btn-secondary btn-icon-only" onclick="editFaculty('{{ f.FID }}', '{{ f.NAME }}', '{{ f.EMAIL }}', '{{ f.PHONE }}', '{{ f.DEPARTMENT }}', '{{ f.DESIGNATION }}', '{{ f.INITIALS }}', {{ f.MAX_HOURS_PER_WEEK }})" title="Edit Details">✏️</button>
+                                <form action="{{ url_for('delete_faculty', fid=f.FID) }}" method="POST" style="display: inline;">
+                                    <button type="submit" class="btn btn-danger btn-icon-only btn-delete-confirm" title="Remove Profile">🗑️</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="6" style="text-align: center; color: var(--text-secondary);">No faculty registry profiles found. Click Register Faculty to add.</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal: Register Faculty -->
+<div class="modal-overlay" id="add-faculty-modal">
+    <div class="modal-container">
+        <div class="modal-header">
+            <h3 class="modal-title">Register Faculty Profile</h3>
+            <button class="modal-close" onclick="closeModal('add-faculty-modal')">×</button>
+        </div>
+        <form action="{{ url_for('add_faculty') }}" method="POST">
+            <div class="modal-body">
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <label for="faculty_name">Full Name</label>
+                    <input type="text" name="name" id="faculty_name" class="form-control" required placeholder="Dr. Sunil Kumar">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="faculty_uid">User ID / Username</label>
+                        <input type="text" name="uid" id="faculty_uid" class="form-control" required placeholder="skumar">
+                    </div>
+                    <div class="form-group">
+                        <label for="faculty_initials">Initials (Abbreviation)</label>
+                        <input type="text" name="initials" id="faculty_initials" class="form-control" required placeholder="DSK">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="faculty_email">Email Address</label>
+                        <input type="email" name="email" id="faculty_email" class="form-control" required placeholder="sunil@academy.edu">
+                    </div>
+                    <div class="form-group">
+                        <label for="faculty_phone">Phone Number</label>
+                        <input type="text" name="phone" id="faculty_phone" class="form-control" placeholder="+919876543210">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="faculty_dept">Department</label>
+                        <input type="text" name="department" id="faculty_dept" class="form-control" required placeholder="Computer Science">
+                    </div>
+                    <div class="form-group">
+                        <label for="faculty_desig">Designation</label>
+                        <input type="text" name="designation" id="faculty_desig" class="form-control" required placeholder="Assistant Professor">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="faculty_max_hours">Max Teaching Hours / Week</label>
+                        <input type="number" name="max_hours" id="faculty_max_hours" class="form-control" value="18" min="2" max="40" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="faculty_pwd">Account Password</label>
+                        <input type="text" name="password" id="faculty_pwd" class="form-control" value="Welcome@123" required>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('add-faculty-modal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Profile</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Edit Faculty -->
+<div class="modal-overlay" id="edit-faculty-modal">
+    <div class="modal-container">
+        <div class="modal-header">
+            <h3 class="modal-title">Edit Faculty Profile</h3>
+            <button class="modal-close" onclick="closeModal('edit-faculty-modal')">×</button>
+        </div>
+        <form action="{{ url_for('edit_faculty_submit') }}" method="POST">
+            <input type="hidden" name="fid" id="edit_fid">
+            <div class="modal-body">
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <label for="edit_name">Full Name</label>
+                    <input type="text" name="name" id="edit_name" class="form-control" required>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="edit_initials">Initials</label>
+                        <input type="text" name="initials" id="edit_initials" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="edit_email">Email</label>
+                        <input type="email" name="email" id="edit_email" class="form-control" required>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="edit_phone">Phone</label>
+                        <input type="text" name="phone" id="edit_phone" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label for="edit_dept">Department</label>
+                        <input type="text" name="department" id="edit_dept" class="form-control" required>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="edit_desig">Designation</label>
+                        <input type="text" name="designation" id="edit_desig" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="edit_max_hours">Max Hours/Week</label>
+                        <input type="number" name="max_hours" id="edit_max_hours" class="form-control" required>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('edit-faculty-modal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: View Faculty Schedule Weekly Matrix -->
+<div class="modal-overlay" id="view-schedule-modal">
+    <div class="modal-container" style="max-width: 800px;">
+        <div class="modal-header">
+            <h3 class="modal-title" id="view-schedule-title">Faculty Weekly Schedule</h3>
+            <button class="modal-close" onclick="closeModal('view-schedule-modal')">×</button>
+        </div>
+        <div class="modal-body" style="overflow-x: auto;">
+            <div id="faculty-schedule-container">Loading...</div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function filterFacultyTable() {
+        const query = document.getElementById('faculty-search').value.toLowerCase();
+        document.querySelectorAll('.faculty-row').forEach(row => {
+            const name = row.getAttribute('data-name');
+            const dept = row.getAttribute('data-dept');
+            const init = row.getAttribute('data-init');
+            if (name.includes(query) || dept.includes(query) || init.includes(query)) {
+                row.style.display = '';
+            } else {
+                row.style.display = 'none';
+            }
+        });
+    }
+
+    function editFaculty(fid, name, email, phone, dept, desig, initials, maxHours) {
+        document.getElementById('edit_fid').value = fid;
+        document.getElementById('edit_name').value = name;
+        document.getElementById('edit_initials').value = initials;
+        document.getElementById('edit_email').value = email;
+        document.getElementById('edit_phone').value = phone;
+        document.getElementById('edit_dept').value = dept;
+        document.getElementById('edit_desig').value = desig;
+        document.getElementById('edit_max_hours').value = maxHours;
+        openModal('edit-faculty-modal');
+    }
+
+    function viewFacultySchedule(fid, name) {
+        document.getElementById('view-schedule-title').innerText = `Weekly Timetable Grid: ${name}`;
+        const container = document.getElementById('faculty-schedule-container');
+        container.innerHTML = '<div style="color: var(--text-secondary); text-align:center;">Loading weekly timetable matrices...</div>';
+        openModal('view-schedule-modal');
+
+        fetch(`/api/timetable/faculty/${fid}`)
+            .then(res => res.json())
+            .then(data => {
+                if (!data.days || data.days.length === 0) {
+                    container.innerHTML = '<div style="color: var(--text-secondary); text-align:center; padding: 20px;">No time slots are configured yet. Add time slots in the Time Slots manager first!</div>';
+                    return;
+                }
+                
+                let html = `
+                    <table class="custom-table" style="width: 100%; border: 1px solid var(--border);">
+                        <thead>
+                            <tr style="background-color: rgba(30,36,56,0.5);">
+                                <th>Day</th>
+                `;
+                
+                // Add header columns for each time slot
+                data.time_headers.forEach(slot => {
+                    html += `<th>Slot ${slot.SLOT_NUMBER}<br/><span style="font-size:10px; font-weight:normal; color:var(--text-secondary);">${slot.START_TIME}-${slot.END_TIME}</span></th>`;
+                });
+                html += `</tr></thead><tbody>`;
+
+                data.days.forEach(day => {
+                    html += `<tr><td><b>${day}</b></td>`;
+                    data.time_headers.forEach(slot => {
+                        const cell = data.matrix[day] && data.matrix[day][slot.SLOT_NUMBER];
+                        if (slot.IS_BREAK) {
+                            html += `<td style="background-color:rgba(42,48,80,0.15); text-align:center; color:var(--text-secondary); font-size:11px;">Break</td>`;
+                        } else if (cell) {
+                            html += `
+                                <td style="background-color:rgba(79,142,247,0.08); border-left: 3px solid var(--accent-blue);">
+                                    <div style="font-weight:600; font-size:12px;">${cell.SUB_CODE}</div>
+                                    <div style="font-size:10px; color:var(--text-secondary);">${cell.SEC_NAME} • RM-${cell.ROOM_NAME}</div>
+                                </td>
+                            `;
+                        } else {
+                            html += `<td style="text-align:center; color:var(--text-secondary); font-size:12px;">-</td>`;
+                        }
+                    });
+                    html += `</tr>`;
+                });
+                
+                html += `</tbody></table>`;
+                container.innerHTML = html;
+            })
+            .catch(err => {
+                console.error(err);
+                container.innerHTML = '<div style="color: var(--accent-red); text-align:center; padding:20px;">Failed to load timetable.</div>';
+            });
+    }
+</script>
+{% endblock %}
